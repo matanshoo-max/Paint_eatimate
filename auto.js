@@ -8,13 +8,35 @@
   const OPEN = new Set([9, 15, 64, 3]);      // windowpane, door, blind, sky
   let model = null, loading = null;
 
+  const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.appendChild(e); });
+  let backend = '';
+  async function pickBackend() {
+    // WebGPU is usually 2-3x faster on recent phones; fall back to WebGL
+    if (navigator.gpu) {
+      try { await script('tf-backend-webgpu.min.js'); if (await tf.setBackend('webgpu')) { await tf.ready(); backend = 'webgpu'; return; } } catch (e) { }
+    }
+    try { if (await tf.setBackend('webgl')) { await tf.ready(); backend = 'webgl'; } } catch (e) { }
+    if (!backend) { await tf.setBackend('cpu'); backend = 'cpu'; }
+  }
+  async function warm(size) {
+    const c = document.createElement('canvas'); c.width = size; c.height = Math.round(size * .75);
+    const t = tf.tidy(() => tf.squeeze(model.execute(tf.cast(tf.expandDims(tf.browser.fromPixels(c)), 'int32'))));
+    await t.data(); t.dispose();
+  }
   function load(onProgress) {
     if (model) return Promise.resolve(model);
     if (!loading) loading = (async () => {
-      await tf.ready();
-      const m = await tf.loadGraphModel('model/model.json', { onProgress });
-      model = m; return m;
+      tf.env().set('WEBGL_USE_SHAPES_UNIFORMS', true);
+      await pickBackend();
+      const m = await tf.loadGraphModel('model/model.json', { onProgress: p => onProgress && onProgress(p * .9) });
+      model = m;
+      // first run compiles the GPU programs – do it now, not on the first camera frame
+      try { await warm(193); }
+      catch (e) { if (backend === 'webgpu') { await tf.setBackend('webgl'); backend = 'webgl'; await warm(193); } else throw e; }
+      onProgress && onProgress(1);
+      return m;
     })();
+    loading.catch(() => { loading = null; });
     return loading;
   }
 
@@ -161,5 +183,5 @@
     return im;
   }
 
-  window.Auto = { load, segment, analyze, metrics, maskImage, ready: () => !!model };
+  window.Auto = { load, segment, analyze, metrics, maskImage, ready: () => !!model, backend: () => backend };
 })();

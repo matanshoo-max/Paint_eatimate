@@ -8,6 +8,7 @@
 
   const vid = $('#aVid'), ov = $('#aOv'), octx = ov.getContext('2d'), cv = $('#acv'), ctx = cv.getContext('2d');
   let stream = null, running = false, img = null, maskCv = null;
+  let liveSize = 193, avgMs = 0;      // live detection resolution adapts to the phone's speed
   let walls = [], inc = [];        // walls in image coordinates, include flags
   let drag = null;
 
@@ -37,7 +38,7 @@
     } catch (e) { $('#aLoad').textContent = 'אין גישה למצלמה – אשרו הרשאה בדפדפן (האתר חייב להיות https)'; return; }
     vid.srcObject = stream; await vid.play().catch(() => { });
     $('#aDrop').hidden = true; cv.hidden = true; $('#aTools').hidden = true; $('#aLive').hidden = false;
-    $('#aHud').textContent = 'טוען מודל זיהוי…';
+    $('#aHud').textContent = 'מכין את מודל הזיהוי (רק בפעם הראשונה)…';
     if (!await ensureModel()) { $('#aHud').textContent = 'טעינת המודל נכשלה'; return; }
     running = true; loop();
   }
@@ -50,8 +51,12 @@
   async function loop() {
     if (!running) return;
     if (vid.videoWidth) {
-      const seg = await Auto.segment(vid, 257);
+      const t0 = performance.now();
+      const seg = await Auto.segment(vid, liveSize);
       if (!running) return;
+      const ms = performance.now() - t0; avgMs = avgMs ? avgMs * .7 + ms * .3 : ms;
+      if (avgMs > 450 && liveSize > 129) { liveSize -= 32; avgMs = 0; }
+      else if (avgMs < 120 && liveSize < 257) { liveSize += 32; avgMs = 0; }
       const a = Auto.analyze(seg);
       ov.width = seg.w; ov.height = seg.h;
       octx.putImageData(Auto.maskImage(seg), 0, 0);
@@ -61,7 +66,8 @@
         const m = Auto.metrics(W, seg, H(), FOV()); net += m.net; ops += W.openings.length;
       });
       const clip = a.topClipped ? ' · הרימו את הטלפון – לא רואים תקרה' : a.botClipped ? ' · הנמיכו – לא רואים רצפה' : '';
-      $('#aHud').textContent = a.walls.length ? `${a.walls.length} קירות · ${ops} פתחים · כ-${f1(net)} מ״ר נטו${clip}` : (a.note || 'מחפש קירות…');
+      $('#aHud').textContent = (a.walls.length ? `${a.walls.length} קירות · ${ops} פתחים · כ-${f1(net)} מ״ר נטו${clip}` : (a.note || 'מחפש קירות…'));
+      $('#aSpeed').textContent = `${(1000 / Math.max(ms, 1)).toFixed(1)} זיהויים לשנייה · ${Auto.backend()}`;
     }
     requestAnimationFrame(loop);
   }
