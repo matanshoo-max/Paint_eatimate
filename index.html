@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מיפוי ותמחור צבע</title>
+<meta name="claude:search" content="כלי לצבעים: זיהוי אוטומטי של קירות, חלונות ודלתות במצלמה חיה, סריקת חדר במצלמה (AR) לסימון פינות וגובה, או מצלמים קיר עם דף A4 או דלת כאובייקט ייחוס, מסמנים את פינות הקיר והפתחים, והכלי מחשב שטח במ״ר בתיקון פרספקטיבה. מנהלים חדרים ומשטחים, מגדירים מחיר למ״ר, שכבות וכיסוי צבע, ומקבלים הצעת מחיר עם ליטרים ומע״מ להעתקה. Paint job estimator with photo-based wall measurement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1416);--ink:light-dark(#10232a,#e8eef0);--mute:light-dark(#5a6b71,#9aabb1);
+--band:light-dark(#12343b,#0a2126);--band-ink:#f4f7f7;--line:light-dark(#d9e1e3,#2a3a3f);--card:light-dark(#f3f6f6,#172024);
+--acc:#f2b705;--acc-ink:#1a1400;--red:#d7263d;--teal:#1f8a8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font-size:clamp(28px,6vw,44px);font-weight:800}
+h2{font-size:22px;font-weight:700;margin-bottom:12px}
+h3{font-size:17px}
+header{background:var(--band);color:var(--band-ink);padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.total{text-align:start}
+.total b{display:block;font-size:clamp(30px,7vw,48px);font-weight:800;color:var(--acc);line-height:1}
+.total span{font-size:14px;opacity:.8}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{background:none;border:0;color:var(--band-ink);opacity:.75;font:500 16px Heebo,sans-serif;padding:12px 14px;min-height:44px;border-bottom:4px solid transparent;cursor:pointer;flex:none}
+nav button[aria-selected=true]{opacity:1;border-color:var(--acc);font-weight:700}
+main{padding:20px 0 60px}
+section[hidden]{display:none}
+button,.btn{font:500 16px Heebo,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.pri,.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+button.dark{background:var(--band);color:var(--band-ink);border-color:var(--band)}
+button.ghost{background:none}
+button.del{color:var(--red);background:none;border-color:transparent;min-width:44px;padding:8px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{font:16px Heebo,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.room{border-top:1px solid var(--line);padding:16px 0}
+.room-h{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.room-h input{font-weight:700;font-size:18px;max-width:260px}
+.room-sum{font-weight:700}
+ul.surf{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+ul.surf li{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:10px;padding:6px 12px;flex-wrap:wrap}
+ul.surf li .n{flex:1 1 140px}
+ul.surf li .a{font-weight:700;white-space:nowrap}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--ink)}
+.tag.photo{background:var(--acc);color:var(--acc-ink)}
+.muted{color:var(--mute);font-size:14px}
+.empty{padding:28px;text-align:center;background:var(--card);border-radius:14px}
+/* measure */
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.mgrid{grid-template-columns:minmax(0,1fr) 340px}}
+.stage{position:relative;background:var(--band);border-radius:14px;overflow:hidden;min-height:260px;display:grid;place-items:center}
+.stage canvas#cv{width:100%;height:auto;display:block;touch-action:none;cursor:crosshair}
+#loupe{position:absolute;top:10px;inset-inline-start:10px;width:130px;height:130px;border-radius:50%;border:3px solid var(--acc);display:none;pointer-events:none;background:#000}
+.drop{color:var(--band-ink);text-align:center;padding:30px 20px;display:grid;gap:12px;justify-items:center}
+.drop svg{width:min(260px,70%)}
+.steps{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.steps li{padding:10px 12px;border-radius:10px;background:var(--card);border-inline-start:5px solid var(--line)}
+.steps li.on{border-color:var(--acc);font-weight:500}
+.steps li.ok{border-color:var(--teal);color:var(--mute)}
+.result{background:var(--band);color:var(--band-ink);border-radius:14px;padding:14px 16px;display:grid;gap:4px}
+.result b{font-size:28px;color:var(--acc)}
+.panel{display:grid;gap:12px;align-content:start}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:500}
+td.num,th.num{text-align:end;white-space:nowrap}
+tfoot td{font-weight:700;border:0}
+.big{font-size:22px;color:var(--ink)}
+#arOverlay{position:fixed;inset:0;z-index:50;color:#fff;font-family:Heebo,sans-serif}
+.arTop{position:absolute;top:0;inset-inline:0;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:linear-gradient(#000b,#0000);display:grid;gap:6px;text-shadow:0 1px 3px #000}
+#arHud{font-size:16px;line-height:1.35}#arLive{font-size:18px}#arLive b{color:var(--acc);font-size:24px}
+.arBar{position:absolute;bottom:0;inset-inline:0;padding:16px 14px calc(env(safe-area-inset-bottom) + 20px);display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;background:linear-gradient(#0000,#000a)}
+#arAdd{width:76px;height:76px;border-radius:50%;font-size:40px;font-weight:400;padding:0}
+#arLabels span{position:absolute;transform:translate(-50%,-50%);background:#12343bdd;color:#fff;padding:2px 8px;border-radius:6px;font-weight:700;font-size:14px;white-space:nowrap;pointer-events:none}
+#arLabels span.live{background:var(--acc);color:var(--acc-ink);font-size:16px}#arLabels span.area{background:#1f8a8acc}
+.toast{z-index:60;position:fixed;bottom:20px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--band);color:var(--band-ink);padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+dialog{border:0;border-radius:16px;padding:20px;background:var(--bg);color:var(--ink);width:min(440px,92vw)}
+dialog::backdrop{background:#0008}
+.note{border-inline-start:4px solid var(--acc);padding:8px 12px;background:var(--card);border-radius:8px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>מיפוי ותמחור צבע</h1>
+        <div class="muted" style="color:inherit;opacity:.8" id="clientLine">מכוונים מצלמה לחדר – הקירות והחלונות מזוהים לבד</div>
+      </div>
+      <div class="total"><span>סה״כ להצעה</span><b id="hdrTotal">₪0</b><span id="hdrArea">0 מ״ר</span></div>
+    </div>
+    <nav role="tablist">
+      <button role="tab" data-tab="auto" aria-selected="true">זיהוי אוטומטי</button>
+      <button role="tab" data-tab="ar" aria-selected="false">סריקת AR</button>
+      <button role="tab" data-tab="measure" aria-selected="false">סימון ידני</button>
+      <button role="tab" data-tab="rooms" aria-selected="false">חדרים ומשטחים</button>
+      <button role="tab" data-tab="quote" aria-selected="false">הצעת מחיר</button>
+      <button role="tab" data-tab="settings" aria-selected="false">מחירון</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- MEASURE -->
+<section id="tab-auto">
+  <div class="mgrid">
+    <div>
+      <div class="stage" id="aStage">
+        <div class="drop" id="aDrop">
+          <svg viewBox="0 0 260 170" aria-hidden="true"><rect width="260" height="170" fill="#1f8a8a" opacity=".2"/><polygon points="0,0 60,30 60,130 0,160" fill="#1f8a8a" opacity=".55"/><polygon points="60,30 200,30 200,130 60,130" fill="#1f8a8a" opacity=".4"/><polygon points="200,30 260,0 260,160 200,130" fill="#1f8a8a" opacity=".55"/><g fill="none" stroke="#5ee6e6" stroke-width="2.5"><polygon points="0,0 60,30 60,130 0,160"/><polygon points="60,30 200,30 200,130 60,130"/><polygon points="200,30 260,0 260,160 200,130"/></g><rect x="100" y="50" width="55" height="45" fill="#d7263d" opacity=".6" stroke="#d7263d" stroke-width="2.5"/><rect x="215" y="45" width="28" height="80" fill="#d7263d" opacity=".6"/><text x="92" y="120" fill="#f2b705" font-size="15" font-weight="700">11.8 מ״ר</text></svg>
+          <div><strong>מכוונים את המצלמה לחדר – הקירות, החלונות והדלתות מזוהים לבד</strong><br><span style="opacity:.8;font-size:14px">צריך לראות את קו התקרה ואת קו הרצפה</span></div>
+          <button class="pri" id="aCam">📹 הפעל מצלמה עם זיהוי</button>
+          <label class="btn" style="font-size:14px">או בחרו תמונה<input type="file" accept="image/*" id="aFile" hidden></label>
+          <span id="aLoad" style="font-size:14px;opacity:.85"></span>
+        </div>
+        <div id="aLive" hidden style="position:relative;width:100%">
+          <video id="aVid" playsinline muted autoplay style="width:100%;display:block"></video>
+          <canvas id="aOv" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+          <div id="aHud" style="position:absolute;top:0;inset-inline:0;padding:10px 12px;background:linear-gradient(#000a,#0000);color:#fff;font-weight:700;text-shadow:0 1px 3px #000">מזהה…</div>
+          <div style="position:absolute;bottom:12px;inset-inline:0;display:flex;gap:10px;justify-content:center"><button class="pri" id="aSnap" style="min-width:130px">⏺ קבע מדידה</button><button class="dark" id="aStop">סגור</button></div>
+        </div>
+        <canvas id="acv" hidden style="width:100%;height:auto;display:block;touch-action:none"></canvas>
+      </div>
+      <div class="row" style="margin-top:10px" id="aTools" hidden>
+        <button id="aAgain" class="pri">📹 מדידה נוספת</button>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="aMask" checked style="width:22px;min-height:22px"> הצג זיהוי</label>
+        <span class="muted">גררו נקודה כדי לתקן קו</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))">
+        <label>חדר<select id="aRoom"></select></label>
+        <label>גובה התקרה ‏(מ׳)<input id="aH" type="number" step="0.01" inputmode="decimal" value="2.60"></label>
+      </div>
+      <div class="result" id="aRes" hidden><span>סה״כ נטו בתמונה</span><b id="aNet">0 מ״ר</b><span id="aDet" style="font-size:14px;opacity:.85"></span></div>
+      <ul class="surf" id="aList"></ul>
+      <button class="pri" id="aSave" disabled>שמור קירות לחדר</button>
+      <details><summary class="muted" style="cursor:pointer;min-height:32px">כיול מתקדם</summary>
+        <label style="margin-top:8px">זווית צילום של המצלמה ‏(מעלות, בצד הארוך)<input id="aFov" type="number" value="66" inputmode="numeric"></label>
+        <p class="muted">רוב הטלפונים: 63–70. אם הרוחב יוצא קצר מדי באופן קבוע, הגדילו את הזווית.</p>
+      </details>
+      <p class="note">הגובה מגיע ממה שהקלדתם, והרוחב מחושב מהפרספקטיבה. לדיוק הכי טוב: עמדו בפינה הנגדית, החזיקו את הטלפון ישר, ותראו תקרה ורצפה. רהיטים גדולים מול הקיר עלולים להזיז את קו הרצפה – גררו לתיקון.</p>
+    </div>
+  </div>
+</section>
+
+<section id="tab-ar" hidden>
+  <div class="mgrid">
+    <div class="stage" style="padding:24px">
+      <div class="drop">
+        <svg viewBox="0 0 260 170" aria-hidden="true"><polygon points="40,120 130,150 230,110 150,85" fill="#1f8a8a" opacity=".35" stroke="#1f8a8a" stroke-width="3"/><g stroke="#1f8a8a" stroke-width="3" opacity=".8"><line x1="40" y1="120" x2="40" y2="30"/><line x1="130" y1="150" x2="130" y2="45"/><line x1="230" y1="110" x2="230" y2="25"/></g><line x1="40" y1="30" x2="130" y2="45" stroke="#1f8a8a" stroke-width="3"/><line x1="130" y1="45" x2="230" y2="25" stroke="#1f8a8a" stroke-width="3"/><rect x="160" y="55" width="40" height="40" fill="none" stroke="#d7263d" stroke-width="3"/><circle cx="130" cy="150" r="9" fill="none" stroke="#f2b705" stroke-width="4"/><text x="85" y="128" fill="#f2b705" font-size="14" font-weight="700">4.20 מ׳</text></svg>
+        <div><strong>מצלמה חיה: עוברים בחדר ומסמנים פינות</strong><br><span style="opacity:.8;font-size:14px">הטלפון מזהה את הרצפה ומודד בזמן אמת</span></div>
+        <button class="pri" id="arStart">▶ התחל סריקה חיה</button>
+        <p id="arSupport" class="note" style="color:var(--ink);text-align:start" hidden>הדפדפן הזה לא תומך בסריקת AR. היא עובדת ב-Chrome באנדרואיד (רוב המכשירים מ-2018 והלאה). באייפון השתמשו ב„מדידה מצילום”, שם יש מצלמה חיה עם צילום ומדידה.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 style="margin:0">איך סורקים חדר</h2>
+      <ol class="steps">
+        <li><b>פינות:</b> מכוונים את הטבעת הצהובה לבסיס הקיר בכל פינה ולוחצים +. המרחק מוצג חי.</li>
+        <li><b>סגירה:</b> חוזרים לפינה הראשונה או לוחצים „סגור חדר”.</li>
+        <li><b>גובה:</b> מכוונים לקו התקרה ולוחצים +. הקירות מופיעים בתלת-ממד.</li>
+        <li><b>פתחים:</b> לכל חלון או דלת מסמנים שתי פינות נגדיות. השטח מקוזז מהקיר.</li>
+        <li><b>שמירה:</b> כל קיר ותקרה נכנסים לחדר ולהצעת המחיר.</li>
+      </ol>
+      <label>שם החדר הבא<input id="arRoomName" placeholder="למשל: סלון"></label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="arCeil" checked style="width:22px;min-height:22px"> לכלול תקרה</label>
+      <p class="note">הכי מדויק בתאורה טובה ועל רצפה עם מעט מרקם. הזיזו את הטלפון לאט בהתחלה כדי שיזהה את הרצפה.</p>
+    </div>
+  </div>
+</section>
+
+<section id="tab-measure" hidden>
+  <div class="mgrid">
+    <div>
+      <div class="stage" id="stage">
+        <div class="drop" id="drop">
+          <svg viewBox="0 0 260 170" aria-hidden="true">
+            <rect x="10" y="10" width="240" height="150" fill="#1f8a8a" opacity=".35"/>
+            <polygon points="10,10 250,10 250,160 10,160" fill="none" stroke="#f4f7f7" stroke-width="3" stroke-dasharray="8 6"/>
+            <rect x="160" y="60" width="40" height="55" fill="#f4f7f7" stroke="#f2b705" stroke-width="3"/>
+            <rect x="40" y="40" width="70" height="60" fill="none" stroke="#d7263d" stroke-width="3"/>
+            <circle cx="10" cy="10" r="6" fill="#f2b705"/><circle cx="250" cy="10" r="6" fill="#f2b705"/><circle cx="250" cy="160" r="6" fill="#f2b705"/><circle cx="10" cy="160" r="6" fill="#f2b705"/>
+          </svg>
+          <div><strong>הדביקו דף A4 על הקיר וצלמו את כל הקיר</strong><br><span style="opacity:.8;font-size:14px">הדף נותן קנה מידה ומתקן את זווית הצילום</span></div>
+          <button class="pri" id="liveCam">📹 מצלמה חיה</button>
+          <label class="btn" style="font-size:14px">📷 צילום רגיל<input type="file" accept="image/*" capture="environment" id="camIn" hidden></label>
+          <label class="btn" style="font-size:14px">או בחרו תמונה מהגלריה<input type="file" accept="image/*" id="galIn" hidden></label>
+        </div>
+        <div id="vidWrap" hidden style="position:relative;width:100%"><video id="vid" playsinline muted autoplay style="width:100%;display:block"></video>
+          <div style="position:absolute;bottom:12px;inset-inline:0;display:flex;gap:10px;justify-content:center"><button class="pri" id="snap" style="min-width:120px">⏺ צלם</button><button class="dark" id="vidStop">סגור</button></div></div>
+        <canvas id="cv" hidden></canvas>
+        <canvas id="loupe" width="130" height="130"></canvas>
+      </div>
+      <div class="row" style="margin-top:10px" id="cvTools" hidden>
+        <button id="undoPt">↶ בטל נקודה</button>
+        <button id="newPhoto" class="ghost">צילום חדש</button>
+        <span class="muted">גררו את האצבע – זכוכית המגדלת עוזרת לדייק בפינה</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))">
+        <label>חדר<select id="mRoom"></select></label>
+        <label>סוג משטח<select id="mType"><option value="wall">קיר</option><option value="ceiling">תקרה</option></select></label>
+      </div>
+      <label>אובייקט ייחוס (חייב להיות על אותו מישור)
+        <select id="mRef">
+          <option value="21x29.7">דף A4 ‏(21×29.7 ס״מ)</option>
+          <option value="29.7x42">דף A3 ‏(29.7×42 ס״מ)</option>
+          <option value="80x205">דלת פנים סטנדרטית ‏(80×205)</option>
+          <option value="custom">מידה אחרת…</option>
+        </select>
+      </label>
+      <div class="row" id="customRef" hidden>
+        <label style="flex:1">רוחב ס״מ<input type="number" id="refW" value="100" inputmode="decimal"></label>
+        <label style="flex:1">גובה ס״מ<input type="number" id="refH" value="100" inputmode="decimal"></label>
+      </div>
+      <ol class="steps" id="steps">
+        <li data-s="0">1. סמנו את 4 פינות אובייקט הייחוס</li>
+        <li data-s="1">2. סמנו את פינות הקיר (לפחות 3), ולחצו „סיום מתאר”</li>
+        <li data-s="2">3. אופציונלי: סמנו חלונות ודלתות לקיזוז (4 פינות כל אחד)</li>
+      </ol>
+      <div class="row">
+        <button id="finishPoly" class="dark" disabled>סיום מתאר</button>
+        <button id="addHole" disabled>+ פתח לקיזוז</button>
+      </div>
+      <div class="result" id="result" hidden>
+        <span>שטח נטו לצביעה</span>
+        <b id="rNet">0 מ״ר</b>
+        <span id="rDetail" style="font-size:14px;opacity:.85"></span>
+      </div>
+      <label>שם המשטח<input id="mName" placeholder="למשל: קיר חלון"></label>
+      <button class="pri" id="saveSurf" disabled>שמור לחדר</button>
+      <p class="note">דיוק טוב יותר: ייחוס גדול (דלת או ריבוע מסקוטש של 1×1 מ׳), צילום מרחוק ובמרכז הקיר, וכל הקיר בתמונה. שטח מעבר לפינה יש לצלם בנפרד.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ROOMS -->
+<section id="tab-rooms" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h2 style="margin:0">חדרים ומשטחים</h2>
+    <div class="row"><button id="addRoom">+ חדר</button><button id="quickRoom" class="pri">חדר לפי מידות</button></div>
+  </div>
+  <div id="rooms"></div>
+</section>
+
+<!-- QUOTE -->
+<section id="tab-quote" hidden>
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h2 style="margin:0">הצעת מחיר</h2>
+    <button class="pri" id="copyQuote">העתק הצעה כטקסט</button>
+  </div>
+  <div class="scroll"><table class="stack" id="qTable"></table></div>
+  <div class="grid" style="margin-top:20px" id="qSum"></div>
+</section>
+
+<!-- SETTINGS -->
+<section id="tab-settings" hidden>
+  <h2>מחירון והגדרות</h2>
+  <div class="grid" id="setForm">
+    <label>שם הלקוח / כתובת<input data-k="client" type="text"></label>
+    <label>מחיר עבודה לקיר ‏(₪ למ״ר)<input data-k="wallPrice" type="number" inputmode="decimal"></label>
+    <label>מחיר עבודה לתקרה ‏(₪ למ״ר)<input data-k="ceilPrice" type="number" inputmode="decimal"></label>
+    <label>מספר שכבות<input data-k="coats" type="number" inputmode="numeric"></label>
+    <label>כיסוי צבע ‏(מ״ר לליטר לשכבה)<input data-k="coverage" type="number" inputmode="decimal"></label>
+    <label>מחיר צבע לליטר ‏(₪)<input data-k="literPrice" type="number" inputmode="decimal"></label>
+    <label>תוספת פחת ‏(%)<input data-k="waste" type="number" inputmode="decimal"></label>
+    <label>חומר כלול בהצעה<select data-k="material"><option value="1">כן – לחייב צבע</option><option value="0">לא – הלקוח מספק</option></select></label>
+    <label>מע״מ ‏(%) – 0 לביטול<input data-k="vat" type="number" inputmode="decimal"></label>
+  </div>
+  <p class="muted" style="margin-top:16px">המחירים כאן הם ערכי פתיחה לדוגמה – עדכנו לפי המחירון שלכם. הנתונים נשמרים בדפדפן הזה בלבד.</p>
+  <button class="del" id="resetAll" style="margin-top:8px">מחק את כל הנתונים</button>
+</section>
+</main>
+<div id="arOverlay" hidden>
+  <div id="arLabels"></div>
+  <div class="arTop"><div id="arHud"></div><div id="arLive"></div></div>
+  <div class="arBar">
+    <button id="arExit" class="dark">יציאה</button>
+    <button id="arUndo" class="dark">↶</button>
+    <button id="arAdd" class="pri" aria-label="הוסף נקודה">+</button>
+    <button id="arCloseRoom" class="dark" hidden>סגור חדר</button>
+    <button id="arSave" class="pri" hidden>שמור חדר</button>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="qForm">
+    <h2>חדר לפי מידות</h2>
+    <div class="grid">
+      <label>שם החדר<input id="qName" value="סלון"></label>
+      <label>אורך ‏(מ׳)<input id="qL" type="number" step="0.01" inputmode="decimal" value="5"></label>
+      <label>רוחב ‏(מ׳)<input id="qW" type="number" step="0.01" inputmode="decimal" value="4"></label>
+      <label>גובה ‏(מ׳)<input id="qH" type="number" step="0.01" inputmode="decimal" value="2.6"></label>
+      <label>דלתות ‏(1.7 מ״ר)<input id="qD" type="number" inputmode="numeric" value="1"></label>
+      <label>חלונות ‏(1.5 מ״ר)<input id="qWin" type="number" inputmode="numeric" value="1"></label>
+      <label>לכלול תקרה<select id="qC"><option value="1">כן</option><option value="0">לא</option></select></label>
+    </div>
+    <div class="row" style="margin-top:16px"><button class="pri" value="ok">הוסף</button><button value="cancel" class="ghost">ביטול</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const f1=n=>(Math.round(n*10)/10).toLocaleString('he-IL');
+const money=n=>'₪'+Math.round(n).toLocaleString('he-IL');
+const KEY='paintEstimator.v1';
+const DEF={client:'',wallPrice:35,ceilPrice:40,coats:2,coverage:10,literPrice:45,waste:10,material:'1',vat:18};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.rooms){S={settings:{...DEF},rooms:[{id:uid(),name:'סלון',surfaces:[]},{id:uid(),name:'חדר שינה',surfaces:[]}]}}
+S.settings={...DEF,...S.settings};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)};
+
+/* ---------- tabs ---------- */
+const show=t=>{$$('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$$('main>section').forEach(s=>s.hidden=s.id!=='tab-'+t);if(t==='rooms')renderRooms();if(t==='quote')renderQuote();if(t==='measure')fillRoomSelect();else stopVid();window.AutoUI&&AutoUI.onTab(t)};
+$$('nav button').forEach(b=>b.onclick=()=>{show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab)});
+
+/* ---------- calc ---------- */
+function calc(){
+  const st=S.settings,coats=+st.coats||1,cov=+st.coverage||10,waste=1+(+st.waste||0)/100;
+  let labor=0,area=0,liters=0;
+  const rooms=S.rooms.map(r=>{
+    let rl=0,ra=0,rli=0;
+    r.surfaces.forEach(s=>{const p=s.type==='ceiling'?+st.ceilPrice:+st.wallPrice;rl+=s.area*p;ra+=s.area;rli+=s.area*coats/cov*waste});
+    labor+=rl;area+=ra;liters+=rli;return{...r,labor:rl,area:ra,liters:rli};
+  });
+  const mat=st.material==='1'?Math.ceil(liters)*(+st.literPrice||0):0;
+  const sub=labor+mat,vat=sub*(+st.vat||0)/100;
+  return{rooms,labor,area,liters,mat,sub,vat,total:sub+vat};
+}
+function updHeader(){const c=calc();$('#hdrTotal').textContent=money(c.total);$('#hdrArea').textContent=f1(c.area)+' מ״ר · '+Math.ceil(c.liters)+' ליטר';$('#clientLine').textContent=S.settings.client||'מכוונים מצלמה לחדר – הקירות והחלונות מזוהים לבד'}
+
+/* ---------- rooms ---------- */
+function renderRooms(){
+  const c=calc(),el=$('#rooms');
+  if(!S.rooms.length){el.innerHTML='<div class="empty">אין עדיין חדרים. הוסיפו חדר או מדדו קיר במצלמה.</div>';return}
+  el.innerHTML=c.rooms.map(r=>`<div class="room" data-r="${r.id}">
+    <div class="room-h"><input value="${esc(r.name)}" data-act="rname" aria-label="שם החדר">
+      <span class="room-sum">${f1(r.area)} מ״ר · ${money(r.labor)}</span>
+      <span class="row"><button data-act="addm">+ משטח ידני</button><button data-act="photo">📷 מדוד</button><button class="del" data-act="rdel" aria-label="מחק חדר">✕</button></span></div>
+    <ul class="surf">${r.surfaces.map(s=>`<li data-s="${s.id}">
+      <span class="tag ${s.method!=='manual'?'photo':''}">${s.method==='auto'?'זיהוי אוטומטי':s.method==='ar'?'סריקת AR':s.method==='photo'?'מצלמה':'ידני'}</span>
+      <span class="tag">${s.type==='ceiling'?'תקרה':'קיר'}</span>
+      <input class="n" value="${esc(s.name)}" data-act="sname" aria-label="שם המשטח" style="border:0;background:none;min-height:36px">
+      ${s.method!=='manual'?`<span class="a">${f1(s.area)} מ״ר</span>`:`<input type="number" step="0.1" inputmode="decimal" value="${s.area}" data-act="sarea" aria-label="שטח" style="width:90px"> <span class="muted">מ״ר</span>`}
+      <button class="del" data-act="sdel" aria-label="מחק משטח">✕</button></li>`).join('')||'<li class="muted">אין משטחים בחדר</li>'}</ul></div>`).join('');
+  updHeader();
+}
+const findR=e=>S.rooms.find(r=>r.id===e.closest('[data-r]').dataset.r);
+$('#rooms').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const r=findR(b),a=b.dataset.act;
+  if(a==='rdel'){if(b.dataset.sure){S.rooms=S.rooms.filter(x=>x!==r);save();renderRooms()}else{b.dataset.sure=1;b.textContent='למחוק?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},2500)}}
+  if(a==='sdel'){const id=b.closest('[data-s]').dataset.s;r.surfaces=r.surfaces.filter(s=>s.id!==id);save();renderRooms()}
+  if(a==='addm'){r.surfaces.push({id:uid(),type:'wall',name:'קיר',area:10,method:'manual'});save();renderRooms()}
+  if(a==='photo'){show('measure');$('#mRoom').value=r.id}
+});
+$('#rooms').addEventListener('change',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const r=findR(b),a=b.dataset.act;
+  if(a==='rname')r.name=b.value;
+  const s=b.closest('[data-s]')&&r.surfaces.find(x=>x.id===b.closest('[data-s]').dataset.s);
+  if(a==='sname')s.name=b.value;
+  if(a==='sarea')s.area=Math.max(0,+b.value||0);
+  save();renderRooms();
+});
+$('#addRoom').onclick=()=>{S.rooms.push({id:uid(),name:'חדר '+(S.rooms.length+1),surfaces:[]});save();renderRooms()};
+$('#quickRoom').onclick=()=>$('#dlg').showModal();
+$('#dlg').addEventListener('close',()=>{
+  if($('#dlg').returnValue!=='ok')return;
+  const L=+$('#qL').value,W=+$('#qW').value,H=+$('#qH').value;if(!(L>0&&W>0&&H>0))return;
+  const ded=(+$('#qD').value||0)*1.7+(+$('#qWin').value||0)*1.5;
+  const surfaces=[{id:uid(),type:'wall',name:`קירות ${f1(L)}×${f1(W)}×${f1(H)}`,area:Math.round((2*(L+W)*H-ded)*10)/10,method:'manual'}];
+  if($('#qC').value==='1')surfaces.push({id:uid(),type:'ceiling',name:'תקרה',area:Math.round(L*W*10)/10,method:'manual'});
+  S.rooms.push({id:uid(),name:$('#qName').value||'חדר',surfaces});save();renderRooms();toast('החדר נוסף');
+});
+
+/* ---------- quote ---------- */
+function quoteRows(){const c=calc(),st=S.settings;return{c,st,rows:c.rooms.flatMap(r=>r.surfaces.map(s=>{const p=s.type==='ceiling'?+st.ceilPrice:+st.wallPrice;return{room:r.name,name:s.name,type:s.type==='ceiling'?'תקרה':'קיר',area:s.area,p,sum:s.area*p}}))}}
+function renderQuote(){
+  const{c,st,rows}=quoteRows();
+  $('#qTable').innerHTML=rows.length?`<thead><tr><th>חדר</th><th>משטח</th><th>סוג</th><th class="num">מ״ר</th><th class="num">₪/מ״ר</th><th class="num">סה״כ</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.room)}</td><td>${esc(r.name)}</td><td>${r.type}</td><td class="num">${f1(r.area)}</td><td class="num">${money(r.p)}</td><td class="num">${money(r.sum)}</td></tr>`).join('')}</tbody>`:'<tbody><tr><td class="empty">אין משטחים עדיין</td></tr></tbody>';
+  const L=Math.ceil(c.liters),items=[['שטח לצביעה',f1(c.area)+' מ״ר'],['עבודה',money(c.labor)],['צבע ('+L+' ליטר, '+st.coats+' שכבות)',st.material==='1'?money(c.mat):'ע״ח הלקוח'],['לפני מע״מ',money(c.sub)],['מע״מ '+(+st.vat||0)+'%',money(c.vat)],['סה״כ לתשלום',money(c.total)]];
+  $('#qSum').innerHTML=items.map((x,i)=>`<div class="${i===5?'result':'empty'}" style="text-align:start;padding:14px 16px"><div class="${i===5?'':'muted'}">${x[0]}</div>${i===5?`<b>${x[1]}</b>`:`<div class="big"><strong>${x[1]}</strong></div>`}</div>`).join('');
+  updHeader();
+}
+$('#copyQuote').onclick=async()=>{
+  const{c,st,rows}=quoteRows();
+  const by={};rows.forEach(r=>(by[r.room]??=[]).push(r));
+  let t=`הצעת מחיר – עבודות צבע${st.client?'\n'+st.client:''}\nתאריך: ${new Date().toLocaleDateString('he-IL')}\n\n`;
+  for(const k in by){t+=`${k}:\n`+by[k].map(r=>`  • ${r.name} (${r.type}) – ${f1(r.area)} מ״ר × ${money(r.p)} = ${money(r.sum)}`).join('\n')+'\n\n'}
+  t+=`סה״כ שטח: ${f1(c.area)} מ״ר, ${st.coats} שכבות\nעבודה: ${money(c.labor)}\n`;
+  t+=st.material==='1'?`צבע: ${Math.ceil(c.liters)} ליטר – ${money(c.mat)}\n`:`צבע: ${Math.ceil(c.liters)} ליטר (ע״ח הלקוח)\n`;
+  t+=`לפני מע״מ: ${money(c.sub)}\nמע״מ ${+st.vat||0}%: ${money(c.vat)}\nסה״כ: ${money(c.total)}\n`;
+  try{await navigator.clipboard.writeText(t);toast('ההצעה הועתקה – הדביקו בוואטסאפ או במייל')}catch(e){toast('ההעתקה נחסמה בדפדפן')}
+};
+
+/* ---------- settings ---------- */
+$$('#setForm [data-k]').forEach(i=>{i.value=S.settings[i.dataset.k];i.addEventListener('input',()=>{S.settings[i.dataset.k]=i.value;save();updHeader()})});
+$('#resetAll').onclick=e=>{const b=e.target;if(b.dataset.sure){try{localStorage.removeItem(KEY)}catch(x){}location.reload()}else{b.dataset.sure=1;b.textContent='לחצו שוב לאישור מחיקה'}};
+
+/* ---------- measurement ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),lp=$('#loupe'),lctx=lp.getContext('2d');
+let img=null,step=0,ref=[],poly=[],holes=[],cur=null,H=null,drag=null;
+function fillRoomSelect(){const v=$('#mRoom').value;$('#mRoom').innerHTML=S.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')+'<option value="__new">+ חדר חדש</option>';if(v&&[...$('#mRoom').options].some(o=>o.value===v))$('#mRoom').value=v}
+$('#mRef').onchange=()=>{$('#customRef').hidden=$('#mRef').value!=='custom';recompute()};
+['#refW','#refH'].forEach(s=>$(s).oninput=recompute);
+function refSize(){const v=$('#mRef').value;if(v==='custom')return[+$('#refW').value||1,+$('#refH').value||1];return v.split('x').map(Number)}
+
+function setImg(src,w,h){const k=Math.min(1,1800/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+  img=document.createElement('canvas');img.width=cv.width;img.height=cv.height;img.getContext('2d').drawImage(src,0,0,cv.width,cv.height);
+  step=0;ref=[];poly=[];holes=[];cur=null;H=null;$('#drop').hidden=true;cv.hidden=false;$('#cvTools').hidden=false;$('#mName').value='';sync();draw()}
+function load(file){if(!file)return;const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{setImg(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(u)};im.src=u}
+let stream=null;const vid=$('#vid');
+function stopVid(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('#vidWrap').hidden=true;if(!img)$('#drop').hidden=false}
+$('#liveCam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});vid.srcObject=stream;$('#drop').hidden=true;$('#vidWrap').hidden=false;await vid.play()}catch(e){toast('אין גישה למצלמה – אשרו הרשאה בדפדפן');stopVid()}};
+$('#snap').onclick=()=>{if(!vid.videoWidth)return;setImg(vid,vid.videoWidth,vid.videoHeight);stopVid();toast('סמנו את 4 פינות הדף')};
+$('#vidStop').onclick=stopVid;
+$('#camIn').onchange=e=>load(e.target.files[0]);$('#galIn').onchange=e=>load(e.target.files[0]);
+$('#newPhoto').onclick=()=>{img=null;cv.hidden=true;$('#drop').hidden=false;$('#cvTools').hidden=true;$('#camIn').value='';$('#galIn').value='';step=0;sync()};
+
+/* order 4 points clockwise from top-left (screen coords) */
+function order4(p){const cx=p.reduce((a,b)=>a+b[0],0)/4,cy=p.reduce((a,b)=>a+b[1],0)/4;const s=[...p].sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));let i=0;s.forEach((q,j)=>{if(q[0]+q[1]<s[i][0]+s[i][1])i=j});return[...s.slice(i),...s.slice(0,i)]}
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];if(Math.abs(A[i][i])<1e-12)return null;for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}return solve(A,b)}
+const mapP=(h,[x,y])=>{const w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]};
+const areaOf=pts=>{let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a)/2};
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function computeH(){if(ref.length<4){H=null;return}const o=order4(ref);let[w,h]=refSize();const top=dist(o[0],o[1])+dist(o[3],o[2]),side=dist(o[1],o[2])+dist(o[0],o[3]);if((top>side)!==(w>h))[w,h]=[h,w];H=homog(o,[[0,0],[w,0],[w,h],[0,h]])}
+const realArea=pts=>H&&pts.length>2?areaOf(pts.map(p=>mapP(H,p)))/1e4:0;
+let res={gross:0,hole:0,net:0};
+function recompute(){computeH();if(!H){res={gross:0,hole:0,net:0}}else{const g=realArea(poly),ho=holes.reduce((a,h)=>a+realArea(h),0);res={gross:g,hole:ho,net:Math.max(0,g-ho)}}
+  const show=step>=2&&res.gross>0;$('#result').hidden=!show;if(show){$('#rNet').textContent=f1(res.net)+' מ״ר';$('#rDetail').textContent=`ברוטו ${f1(res.gross)} מ״ר`+(holes.length?` · קיזוז ${holes.length} פתחים ${f1(res.hole)} מ״ר`:'')}
+  draw()}
+function sync(){
+  $$('#steps li').forEach(li=>{const s=+li.dataset.s;li.className=s===Math.min(step,2)?'on':s<step?'ok':''});
+  $('#finishPoly').disabled=!(step===1&&poly.length>=3);
+  $('#addHole').disabled=!(step>=2)||cur!==null;
+  $('#saveSurf').disabled=!(step>=2&&res.net>0&&cur===null);
+  $('#addHole').textContent=cur?`פתח: ${cur.length}/4`:'+ פתח לקיזוז';
+  recompute();
+}
+$('#finishPoly').onclick=()=>{step=2;sync()};
+$('#addHole').onclick=()=>{cur=[];sync();toast('סמנו 4 פינות של החלון או הדלת')};
+$('#undoPt').onclick=()=>{if(cur&&cur.length)cur.pop();else if(cur){cur=null}else if(step>=2&&holes.length)holes.pop();else if(step>=2){step=1;poly.pop()}else if(step===1&&poly.length)poly.pop();else if(step===1){step=0;ref.pop()}else ref.pop();sync()};
+
+function toImg(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
+function loupe(p,e){if(!img)return;const r=cv.getBoundingClientRect(),z=3,sz=130,src=sz/z*cv.width/r.width;lp.style.display='block';
+  const left=e.clientX-r.left<r.width/2;lp.style.insetInlineStart='auto';lp.style.left=left?'auto':'10px';lp.style.right=left?'10px':'auto';
+  lctx.fillStyle='#000';lctx.fillRect(0,0,sz,sz);lctx.drawImage(cv,p[0]-src/2,p[1]-src/2,src,src,0,0,sz,sz);
+  lctx.strokeStyle='#f2b705';lctx.lineWidth=1.5;lctx.beginPath();lctx.moveTo(sz/2,0);lctx.lineTo(sz/2,sz);lctx.moveTo(0,sz/2);lctx.lineTo(sz,sz/2);lctx.stroke()}
+cv.addEventListener('pointerdown',e=>{if(!img)return;cv.setPointerCapture(e.pointerId);drag=toImg(e);draw();loupe(drag,e)});
+cv.addEventListener('pointermove',e=>{if(drag===null)return;drag=toImg(e);draw();loupe(drag,e)});
+const end=e=>{if(drag===null)return;const p=drag;drag=null;lp.style.display='none';
+  if(e.type==='pointercancel'){draw();return}
+  if(cur){cur.push(p);if(cur.length===4){holes.push(order4(cur));cur=null}}
+  else if(step===0){ref.push(p);if(ref.length===4){step=1;toast('מצוין! עכשיו סמנו את פינות הקיר')}}
+  else if(step===1)poly.push(p);
+  else{toast('לחצו „+ פתח לקיזוז” כדי לסמן חלון או דלת');}
+  sync()};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+
+function draw(){
+  if(!img)return;const u=cv.width/ (cv.getBoundingClientRect().width||cv.width);
+  ctx.drawImage(img,0,0);ctx.lineJoin='round';
+  const shape=(pts,close,fill,stroke,dash)=>{if(!pts.length)return;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(close)ctx.closePath();if(fill&&close){ctx.fillStyle=fill;ctx.fill()}ctx.setLineDash(dash?[8*u,6*u]:[]);ctx.strokeStyle=stroke;ctx.lineWidth=3*u;ctx.stroke();ctx.setLineDash([])};
+  const dots=(pts,c)=>pts.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],7*u,0,7);ctx.fillStyle=c;ctx.fill();ctx.lineWidth=2*u;ctx.strokeStyle='#fff';ctx.stroke()});
+  const label=(t,x,y,bg)=>{ctx.font=`700 ${14*u}px Heebo,sans-serif`;const w=ctx.measureText(t).width+10*u,h=20*u;ctx.fillStyle=bg;ctx.fillRect(x-w/2,y-h/2,w,h);ctx.fillStyle=bg==='#f2b705'?'#1a1400':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y)};
+  shape(poly,step>=2,'rgba(31,138,138,.32)','#1f8a8a',step<2);dots(poly,'#1f8a8a');
+  if(H&&poly.length>1){const n=step>=2?poly.length:poly.length-1;for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%poly.length];const m=dist(mapP(H,a),mapP(H,b))/100;label(f1(m)+' מ׳',(a[0]+b[0])/2,(a[1]+b[1])/2,'#12343b')}}
+  holes.forEach(h=>{shape(h,true,'rgba(215,38,61,.35)','#d7263d');if(H)label(f1(realArea(h))+' מ״ר',h.reduce((a,p)=>a+p[0],0)/4,h.reduce((a,p)=>a+p[1],0)/4,'#d7263d')});
+  if(cur){shape(cur,false,null,'#d7263d',true);dots(cur,'#d7263d')}
+  shape(ref.length===4?order4(ref):ref,ref.length===4,'rgba(242,183,5,.35)','#f2b705');dots(ref,'#f2b705');
+  if(drag){ctx.beginPath();ctx.arc(drag[0],drag[1],18*u,0,7);ctx.strokeStyle='#fff';ctx.lineWidth=2*u;ctx.stroke()}
+  if(step>=2&&res.gross>0&&poly.length){const cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cy=poly.reduce((a,p)=>a+p[1],0)/poly.length;label(f1(res.net)+' מ״ר נטו',cx,cy,'#f2b705')}
+}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+
+$('#saveSurf').onclick=()=>{
+  let rid=$('#mRoom').value;if(rid==='__new'){const r={id:uid(),name:'חדר '+(S.rooms.length+1),surfaces:[]};S.rooms.push(r);rid=r.id}
+  const r=S.rooms.find(x=>x.id===rid);if(!r)return;const type=$('#mType').value;
+  r.surfaces.push({id:uid(),type,name:$('#mName').value.trim()||(type==='ceiling'?'תקרה':'קיר')+' '+(r.surfaces.length+1),area:Math.round(res.net*10)/10,method:'photo',gross:Math.round(res.gross*10)/10});
+  save();fillRoomSelect();$('#mRoom').value=rid;updHeader();toast(`נשמר: ${f1(res.net)} מ״ר ב${r.name}`);
+  $('#newPhoto').click();
+};
+
+fillRoomSelect();updHeader();
+window.App={S,save,uid,toast,show,refresh:()=>{updHeader();fillRoomSelect();if(!$('#tab-rooms').hidden)renderRooms()}};
+const h0=location.hash.slice(1);if(['auto','ar','measure','rooms','quote','settings'].includes(h0))show(h0);
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['auto','ar','measure','rooms','quote','settings'].includes(h))show(h)});
+}
+</script>
+<script src="tf.min.js"></script>
+<script src="auto.js"></script>
+<script src="auto-ui.js"></script>
+<script type="module" src="ar.js"></script>
+</body>
+</html>
